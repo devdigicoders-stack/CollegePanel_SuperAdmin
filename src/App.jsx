@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import { SocketProvider } from './context/SocketContext';
 import Layout from './components/Layout';
 import PrivateRoute from './components/PrivateRoute';
+import ErrorBoundary from './components/ErrorBoundary';
 import Dashboard from './pages/Dashboard';
 import CreateCollege from './pages/CreateCollege';
 import EditCollege from './pages/EditCollege';
@@ -29,20 +30,22 @@ function App() {
           <Route path="/*" element={
             <PrivateRoute>
               <Layout>
-                <Routes>
-                  <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                  <Route path="/dashboard" element={<Dashboard />} />
-                  <Route path="/enquiries" element={<Enquiries />} />
-                  <Route path="/create-college" element={<CreateCollege />} />
-                  <Route path="/edit-college/:id" element={<EditCollege />} />
-                  <Route path="/all-colleges" element={<AllColleges />} />
-                  <Route path="/college-details/:id" element={<CollegeDetails />} />
-                  <Route path="/upgrade-requests" element={<UpgradeRequests />} />
-                  <Route path="/profile" element={<Profile />} />
-                  <Route path="/reports" element={<Reports />} />
-                  <Route path="/all-admins" element={<AllAdmins />} />
-                  <Route path="/master-academics" element={<MasterAcademics />} />
-                </Routes>
+                <ErrorBoundary>
+                  <Routes>
+                    <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/enquiries" element={<Enquiries />} />
+                    <Route path="/create-college" element={<CreateCollege />} />
+                    <Route path="/edit-college/:id" element={<EditCollege />} />
+                    <Route path="/all-colleges" element={<AllColleges />} />
+                    <Route path="/college-details/:id" element={<CollegeDetails />} />
+                    <Route path="/upgrade-requests" element={<UpgradeRequests />} />
+                    <Route path="/profile" element={<Profile />} />
+                    <Route path="/reports" element={<Reports />} />
+                    <Route path="/all-admins" element={<AllAdmins />} />
+                    <Route path="/master-academics" element={<MasterAcademics />} />
+                  </Routes>
+                </ErrorBoundary>
               </Layout>
             </PrivateRoute>
           } />

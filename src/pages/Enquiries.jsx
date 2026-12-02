@@ -542,7 +542,7 @@ const Enquiries = () => {
                             <span>{item.phone}</span>
                           </a>
                           <a
-                            href={`https://wa.me/${item.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                            href={`https://wa.me/${(item.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
                               `Hello ${item.fullName}, thank you for contacting DigiCampusPro regarding an ERP demo for ${item.collegeName}. When would be a good time for a quick 10-minute walkthrough?`
                             )}`}
                             target="_blank"
@@ -628,7 +628,7 @@ const Enquiries = () => {
                             <Eye className="w-4 h-4" />
                           </button>
                           <a
-                            href={`https://wa.me/${item.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                            href={`https://wa.me/${(item.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
                               `Hello ${item.fullName}, thank you for contacting DigiCampusPro regarding an ERP demo for ${item.collegeName}.`
                             )}`}
                             target="_blank"
@@ -722,7 +722,7 @@ const Enquiries = () => {
                 </a>
 
                 <a
-                  href={`https://wa.me/${selectedEnquiry.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                  href={`https://wa.me/${(selectedEnquiry.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
                     `Hello ${selectedEnquiry.fullName}, thank you for contacting DigiCampusPro regarding an ERP walkthrough for ${selectedEnquiry.collegeName}. We would be delighted to demonstrate our platform.`
                   )}`}
                   target="_blank"

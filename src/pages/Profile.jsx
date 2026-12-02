@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, EyeOff, Camera } from 'lucide-react';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 
 function Profile() {
@@ -31,7 +31,7 @@ function Profile() {
         profileImage: res.data.profileImage
       });
       if (res.data.profileImage) {
-        setImagePreview(`${import.meta.env.VITE_API_URL.replace('/api', '')}${res.data.profileImage}`);
+        setImagePreview(getAssetUrl(res.data.profileImage));
       }
     } catch (err) {
       console.error(err);
@@ -69,7 +69,7 @@ function Profile() {
       localStorage.setItem('superadmin_info', JSON.stringify(res.data));
       // Update preview with new URL
       if (res.data.profileImage) {
-        setImagePreview(`${import.meta.env.VITE_API_URL.replace('/api', '')}${res.data.profileImage}`);
+        setImagePreview(getAssetUrl(res.data.profileImage));
       }
     } catch (err) {
       console.error(err);

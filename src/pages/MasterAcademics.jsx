@@ -207,7 +207,14 @@ const MasterAcademics = () => {
   const handleEditClick = (item) => {
     setIsEditing(true);
     setSelectedItem(item);
-    setFormData(item);
+    const formattedItem = { ...item };
+    if (formattedItem.startDate) {
+      const parsed = new Date(formattedItem.startDate);
+      formattedItem.startDate = Number.isNaN(parsed.getTime())
+        ? ''
+        : parsed.toISOString().split('T')[0];
+    }
+    setFormData(formattedItem);
     setShowModal(true);
   };
 
@@ -219,11 +226,19 @@ const MasterAcademics = () => {
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     try {
+      const payload = { ...formData };
+      delete payload._id;
+      delete payload.__v;
+      delete payload.createdAt;
+      delete payload.updatedAt;
+      delete payload.collegeId;
+      delete payload.masterId;
+
       if (isEditing) {
-        await axiosInstance.put(`${endpoints[activeMenu]}/${selectedItem._id}`, formData);
+        await axiosInstance.put(`${endpoints[activeMenu]}/${selectedItem._id}`, payload);
         toast.success(`${activeMenu.slice(0, -1)} updated successfully`);
       } else {
-        const response = await axiosInstance.post(endpoints[activeMenu], formData);
+        const response = await axiosInstance.post(endpoints[activeMenu], payload);
         toast.success(response.data?.message || `${activeMenu.slice(0, -1)} created successfully`);
       }
       setShowModal(false);
@@ -256,7 +271,13 @@ const MasterAcademics = () => {
   };
 
   const handleInputChange = (field, value) => {
-    setFormData({ ...formData, [field]: value });
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value };
+      if (activeMenu === 'Subjects' && field === 'department') {
+        next.courseName = '';
+      }
+      return next;
+    });
   };
 
   const getStatusColor = (status) => {
@@ -346,9 +367,9 @@ const MasterAcademics = () => {
                               {row[col.key]}
                             </span>
                           ) : col.key.includes('Date') ? (
-                            formatDate(row[col.key])
+                            row[col.key] ? formatDate(row[col.key]) : 'N/A'
                           ) : (
-                            row[col.key] || 'N/A'
+                            row[col.key] ?? 'N/A'
                           )}
                         </td>
                       ))}

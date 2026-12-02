@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Search, Plus, ChevronLeft, ChevronRight, Eye, Edit, Power, Trash2, Copy } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import { TableSkeleton } from '../components/Skeleton';
 
@@ -25,7 +25,7 @@ function AllColleges() {
   const fetchColleges = async () => {
     try {
       const res = await axiosInstance.get('/colleges');
-      setColleges(res.data);
+      setColleges(Array.isArray(res.data) ? res.data : (res.data?.data || []));
     } catch (err) {
       console.error(err);
       toast.error('Failed to load colleges');
@@ -110,8 +110,8 @@ DigiCampusPro Team`;
   // Filtering Logic
   const filteredColleges = colleges.filter((college) => {
     const matchesSearch = 
-      college.collegeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      college.collegeCode.toLowerCase().includes(searchTerm.toLowerCase());
+      (college.collegeName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (college.collegeCode || '').toLowerCase().includes(searchTerm.toLowerCase());
     
     const matchesState = stateFilter ? college.state === stateFilter : true;
     
@@ -220,9 +220,9 @@ DigiCampusPro Team`;
                     <td className="py-3 px-5 whitespace-nowrap">
                       <div className="w-9 h-9 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center overflow-hidden shrink-0">
                         {college.collegeLogo ? (
-                          <img src={`${import.meta.env.VITE_API_URL.replace('/api', '')}${college.collegeLogo}`} alt="Logo" className="w-full h-full object-cover" />
+                          <img src={getAssetUrl(college.collegeLogo)} alt="Logo" className="w-full h-full object-cover" />
                         ) : (
-                          <img src={`https://ui-avatars.com/api/?name=${college.collegeName.charAt(0)}&background=random&color=fff&size=36`} alt="Logo" className="w-full h-full object-cover" />
+                          <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent((college.collegeName || 'C').charAt(0))}&background=random&color=fff&size=36`} alt="Logo" className="w-full h-full object-cover" />
                         )}
                       </div>
                     </td>

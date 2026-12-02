@@ -1,9 +1,9 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Upload, Eye, EyeOff, MapPin, Search, BookOpen } from 'lucide-react';
-import { GoogleMap, useJsApiLoader, Marker, Autocomplete } from '@react-google-maps/api';
-
-const libraries = ['places'];
+import { GoogleMap, Marker, Autocomplete } from '@react-google-maps/api';
 import axiosInstance from '../utils/axiosInstance';
+import { useGoogleMapsLoader } from '../utils/useGoogleMaps';
 import toast from 'react-hot-toast';
 
 function CreateCollege() {
@@ -61,11 +61,7 @@ function CreateCollege() {
     });
   };
 
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: libraries
-  });
+  const { isLoaded } = useGoogleMapsLoader();
 
   const [mapCenter, setMapCenter] = useState({ lat: 20.5937, lng: 78.9629 }); // Default to India center for view
   const [autocomplete, setAutocomplete] = useState(null);
@@ -132,8 +128,8 @@ function CreateCollege() {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        return toast.error('File size must be less than 2MB');
+      if (file.size > 10 * 1024 * 1024) {
+        return toast.error('File size must be less than 10MB');
       }
       setLogoFile(file);
       setLogoPreview(URL.createObjectURL(file));
@@ -180,6 +176,13 @@ function CreateCollege() {
       });
       setLogoFile(null);
       setLogoPreview('');
+      setSelectedAcademics({
+        courses: [],
+        departments: [],
+        semesters: [],
+        subjects: [],
+        designations: []
+      });
       
     } catch (err) {
       console.error(err);
@@ -193,9 +196,9 @@ function CreateCollege() {
     <div className="max-w-6xl mx-auto pb-10">
       {/* Breadcrumb */}
       <div className="mb-6 flex items-center text-[12px] text-gray-500 font-medium">
-        <span className="cursor-pointer hover:text-[#008744] transition-colors">Dashboard</span>
+        <Link to="/dashboard" className="hover:text-[#008744] transition-colors">Dashboard</Link>
         <span className="mx-2">&gt;</span>
-        <span className="cursor-pointer hover:text-[#008744] transition-colors">Colleges</span>
+        <Link to="/all-colleges" className="hover:text-[#008744] transition-colors">Colleges</Link>
         <span className="mx-2">&gt;</span>
         <span className="text-gray-800 font-semibold">Create College</span>
       </div>
@@ -274,7 +277,7 @@ function CreateCollege() {
                      <button type="button" className="px-4 py-1.5 bg-[#008744]/10 text-[#008744] text-[12px] font-bold rounded-md hover:bg-[#008744]/20 transition-colors">
                        Upload Logo
                      </button>
-                     <span className="text-[11px] text-gray-400 font-medium">JPG, PNG, GIF (Max. 2MB)</span>
+                     <span className="text-[11px] text-gray-400 font-medium">JPG, PNG, GIF (Max. 10MB)</span>
                    </>
                  )}
                </div>
@@ -350,6 +353,11 @@ function CreateCollege() {
                 </div>
               </Autocomplete>
 
+              <p className="text-[12px] font-medium text-gray-500 flex items-center gap-1.5 -mt-1">
+                <MapPin size={14} className="text-[#008744] shrink-0" />
+                <span>Search above or click on the map to set location (drag marker to fine-tune).</span>
+              </p>
+
               <div className="h-[300px] w-full rounded-xl overflow-hidden border border-gray-200 shadow-sm relative">
                 <GoogleMap
                   mapContainerStyle={{ width: '100%', height: '100%' }}
@@ -359,7 +367,7 @@ function CreateCollege() {
                   options={{
                     streetViewControl: false,
                     mapTypeControl: true,
-                    mapTypeId: 'satellite',
+                    mapTypeId: 'roadmap',
                     fullscreenControl: false,
                   }}
                 >
@@ -377,9 +385,6 @@ function CreateCollege() {
                     />
                   )}
                 </GoogleMap>
-                <div className="absolute top-2 left-2 bg-white px-3 py-1.5 rounded shadow text-[12px] font-semibold text-gray-700 z-10 pointer-events-none">
-                  Search above or click on the map to set location
-                </div>
               </div>
             </div>
           ) : (
@@ -597,12 +602,12 @@ function CreateCollege() {
 
         {/* Buttons */}
         <div className="flex flex-col sm:flex-row items-center justify-end gap-3 sm:gap-4 mt-8">
-          <button 
-            type="button"
-            className="w-full sm:w-auto px-6 py-2.5 text-[13px] font-bold text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+          <Link 
+            to="/all-colleges"
+            className="w-full sm:w-auto text-center px-6 py-2.5 text-[13px] font-bold text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
             Cancel
-          </button>
+          </Link>
           <button 
             type="button"
             onClick={handleSave}

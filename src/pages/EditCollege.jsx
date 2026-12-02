@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Building2, Save, X, Upload, MapPin, Search, BookOpen } from 'lucide-react';
-import { GoogleMap, useJsApiLoader, Marker, Autocomplete } from '@react-google-maps/api';
-
-const libraries = ['places'];
+import { GoogleMap, Marker, Autocomplete } from '@react-google-maps/api';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
+import { useGoogleMapsLoader } from '../utils/useGoogleMaps';
 import toast from 'react-hot-toast';
 
 function EditCollege() {
@@ -59,6 +58,14 @@ function EditCollege() {
     subjects: [],
     designations: []
   });
+  const [initiallyAssignedIds, setInitiallyAssignedIds] = useState({
+    courses: [],
+    departments: [],
+    semesters: [],
+    subjects: [],
+    designations: []
+  });
+  const [academicsLoaded, setAcademicsLoaded] = useState(false);
 
   useEffect(() => {
     const fetchMasterData = async () => {
@@ -77,6 +84,7 @@ function EditCollege() {
           subjects: Array.isArray(subRes.data) ? subRes.data : (subRes.data?.data || []),
           designations: Array.isArray(desRes.data) ? desRes.data : (desRes.data?.data || [])
         });
+        setAcademicsLoaded(true);
       } catch (error) {
         console.error('Error fetching master academics', error);
       }
@@ -94,11 +102,7 @@ function EditCollege() {
     });
   };
 
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: libraries
-  });
+  const { isLoaded } = useGoogleMapsLoader();
 
   const [mapCenter, setMapCenter] = useState({ lat: 20.5937, lng: 78.9629 }); // Default to India center for view
   const [autocomplete, setAutocomplete] = useState(null);
@@ -132,10 +136,15 @@ function EditCollege() {
   }, [id]);
 
   const fetchCollegeData = async () => {
+    setFetching(true);
+    setImageFile(null);
     try {
       const res = await axiosInstance.get(`/colleges/${id}`);
       
       const col = res.data;
+      const latVal = col.location?.lat ?? '';
+      const lngVal = col.location?.lng ?? '';
+
       setFormData({
         collegeName: col.collegeName || '',
         collegeCode: col.collegeCode || '',
@@ -159,14 +168,26 @@ function EditCollege() {
         adminMobile: col.adminMobile || '',
         username: col.username || '',
         password: '',
-        lat: col.location?.lat || '',
-        lng: col.location?.lng || '',
+        lat: latVal,
+        lng: lngVal,
         radius: col.location?.radius || '50'
       });
 
-      if (col.collegeLogo) {
-        setImagePreview(`${import.meta.env.VITE_API_URL.replace('/api', '')}${col.collegeLogo}`);
+      if (latVal !== '' && lngVal !== '' && !Number.isNaN(Number(latVal)) && !Number.isNaN(Number(lngVal))) {
+        setMapCenter({ lat: Number(latVal), lng: Number(lngVal) });
       }
+
+      setImagePreview(col.collegeLogo ? getAssetUrl(col.collegeLogo) : null);
+
+      const assignedIds = {
+        courses: Array.isArray(col.assignedMasterIds?.courses) ? col.assignedMasterIds.courses : [],
+        departments: Array.isArray(col.assignedMasterIds?.departments) ? col.assignedMasterIds.departments : [],
+        semesters: Array.isArray(col.assignedMasterIds?.semesters) ? col.assignedMasterIds.semesters : [],
+        subjects: Array.isArray(col.assignedMasterIds?.subjects) ? col.assignedMasterIds.subjects : [],
+        designations: Array.isArray(col.assignedMasterIds?.designations) ? col.assignedMasterIds.designations : []
+      };
+      setSelectedAcademics(assignedIds);
+      setInitiallyAssignedIds(assignedIds);
 
     } catch (err) {
       console.error(err);
@@ -188,16 +209,18 @@ function EditCollege() {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.type.startsWith('image/')) {
-        setImageFile(file);
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setImagePreview(reader.result);
-        };
-        reader.readAsDataURL(file);
-      } else {
-        toast.error('Please select an image file');
+      if (!file.type.startsWith('image/')) {
+        return toast.error('Please select an image file');
       }
+      if (file.size > 10 * 1024 * 1024) {
+        return toast.error('File size must be less than 10MB');
+      }
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -216,7 +239,9 @@ function EditCollege() {
       if (imageFile) {
         submitData.append('collegeLogo', imageFile);
       }
-      submitData.append('academics', JSON.stringify(selectedAcademics));
+      if (academicsLoaded) {
+        submitData.append('academics', JSON.stringify(selectedAcademics));
+      }
 
       const res = await axiosInstance.put(`/colleges/${id}`, submitData, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -320,7 +345,7 @@ function EditCollege() {
                      <button type="button" className="px-4 py-1.5 bg-[#008744]/10 text-[#008744] text-[12px] font-bold rounded-md hover:bg-[#008744]/20 transition-colors">
                        Upload Logo
                      </button>
-                     <span className="text-[11px] text-gray-400 font-medium">JPG, PNG, GIF (Max. 2MB)</span>
+                     <span className="text-[11px] text-gray-400 font-medium">JPG, PNG, GIF (Max. 10MB)</span>
                    </>
                  )}
                </div>
@@ -396,6 +421,11 @@ function EditCollege() {
                 </div>
               </Autocomplete>
 
+              <p className="text-[12px] font-medium text-gray-500 flex items-center gap-1.5 -mt-1">
+                <MapPin size={14} className="text-[#008744] shrink-0" />
+                <span>Search above or click on the map to set location (drag marker to fine-tune).</span>
+              </p>
+
               <div className="h-[300px] w-full rounded-xl overflow-hidden border border-gray-200 shadow-sm relative">
                 <GoogleMap
                   mapContainerStyle={{ width: '100%', height: '100%' }}
@@ -405,7 +435,7 @@ function EditCollege() {
                   options={{
                     streetViewControl: false,
                     mapTypeControl: true,
-                    mapTypeId: 'satellite',
+                    mapTypeId: 'roadmap',
                     fullscreenControl: false,
                   }}
                 >
@@ -423,9 +453,6 @@ function EditCollege() {
                     />
                   )}
                 </GoogleMap>
-                <div className="absolute top-2 left-2 bg-white px-3 py-1.5 rounded shadow text-[12px] font-semibold text-gray-700 z-10 pointer-events-none">
-                  Search above or click on the map to set location
-                </div>
               </div>
             </div>
           ) : (
@@ -437,11 +464,16 @@ function EditCollege() {
 
         {/* Master Academics Assignment */}
         <div className="bg-white p-6 sm:p-8 rounded-[16px] shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] border border-gray-100">
-          <h2 className="text-[16px] font-bold text-gray-800 mb-6 flex items-center gap-2">
-            <BookOpen size={18} className="text-[#008744]" /> Assign Master Academics
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h2 className="text-[16px] font-bold text-gray-800 flex items-center gap-2">
+              <BookOpen size={18} className="text-[#008744]" /> Assign Master Academics
+            </h2>
+            <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-[#008744] border border-emerald-200">
+              Already assigned items are pre-checked
+            </span>
+          </div>
           <p className="text-[13px] text-gray-500 mb-6">
-            Select additional master records to add to this college. Existing college records will not be duplicated.
+            Checked items are assigned to this college. Check new items to assign them, or uncheck an existing master item to unassign it.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -449,22 +481,44 @@ function EditCollege() {
             <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
                 <span>Courses</span>
-                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">{selectedAcademics.departments.length} selected</span>
+                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                  {selectedAcademics.departments.length} selected ({initiallyAssignedIds.departments.length} assigned)
+                </span>
               </div>
               <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar">
                 {masterAcademics.departments.length === 0 ? (
                    <div className="text-[12px] text-gray-400 italic text-center py-4">No master courses found</div>
-                ) : masterAcademics.departments.map(dept => (
-                  <label key={dept._id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors border border-transparent hover:border-gray-100">
-                    <input 
-                      type="checkbox" 
-                      className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
-                      checked={selectedAcademics.departments.includes(dept._id)}
-                      onChange={() => handleAcademicSelect('departments', dept._id)}
-                    />
-                    <span className="text-[13px] text-gray-700">{dept.name}</span>
-                  </label>
-                ))}
+                ) : masterAcademics.departments.map(dept => {
+                  const isChecked = selectedAcademics.departments.includes(dept._id);
+                  const isInitiallyAssigned = initiallyAssignedIds.departments.includes(dept._id);
+                  return (
+                    <label
+                      key={dept._id}
+                      className={`flex items-center justify-between gap-2 p-2 rounded-lg cursor-pointer transition-colors border ${
+                        isChecked
+                          ? 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-50'
+                          : 'border-transparent hover:bg-gray-50 hover:border-gray-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
+                          checked={isChecked}
+                          onChange={() => handleAcademicSelect('departments', dept._id)}
+                        />
+                        <span className={`text-[13px] truncate ${isChecked ? 'text-gray-900 font-medium' : 'text-gray-700'}`}>{dept.name}</span>
+                      </div>
+                      {isChecked && (
+                        <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          isInitiallyAssigned ? 'bg-emerald-100 text-[#008744]' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {isInitiallyAssigned ? 'Assigned' : 'New'}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
 
@@ -472,25 +526,47 @@ function EditCollege() {
             <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
                 <span>Branches</span>
-                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">{selectedAcademics.courses.length} selected</span>
+                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                  {selectedAcademics.courses.length} selected ({initiallyAssignedIds.courses.length} assigned)
+                </span>
               </div>
               <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar">
                 {masterAcademics.courses.length === 0 ? (
                    <div className="text-[12px] text-gray-400 italic text-center py-4">No master branches found</div>
-                ) : masterAcademics.courses.map(course => (
-                  <label key={course._id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors border border-transparent hover:border-gray-100">
-                    <input 
-                      type="checkbox" 
-                      className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
-                      checked={selectedAcademics.courses.includes(course._id)}
-                      onChange={() => handleAcademicSelect('courses', course._id)}
-                    />
-                    <div className="flex flex-col">
-                       <span className="text-[13px] text-gray-700 font-medium">{course.name}</span>
-                       <span className="text-[11px] text-gray-400">{course.code} | {course.department}</span>
-                    </div>
-                  </label>
-                ))}
+                ) : masterAcademics.courses.map(course => {
+                  const isChecked = selectedAcademics.courses.includes(course._id);
+                  const isInitiallyAssigned = initiallyAssignedIds.courses.includes(course._id);
+                  return (
+                    <label
+                      key={course._id}
+                      className={`flex items-center justify-between gap-2 p-2 rounded-lg cursor-pointer transition-colors border ${
+                        isChecked
+                          ? 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-50'
+                          : 'border-transparent hover:bg-gray-50 hover:border-gray-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
+                          checked={isChecked}
+                          onChange={() => handleAcademicSelect('courses', course._id)}
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-[13px] text-gray-800 font-medium truncate">{course.name}</span>
+                          <span className="text-[11px] text-gray-400 truncate">{course.code} | {course.department}</span>
+                        </div>
+                      </div>
+                      {isChecked && (
+                        <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          isInitiallyAssigned ? 'bg-emerald-100 text-[#008744]' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {isInitiallyAssigned ? 'Assigned' : 'New'}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
 
@@ -498,22 +574,44 @@ function EditCollege() {
             <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
                 <span>Semesters</span>
-                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">{selectedAcademics.semesters.length} selected</span>
+                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                  {selectedAcademics.semesters.length} selected ({initiallyAssignedIds.semesters.length} assigned)
+                </span>
               </div>
               <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar">
                 {masterAcademics.semesters.length === 0 ? (
                    <div className="text-[12px] text-gray-400 italic text-center py-4">No master semesters found</div>
-                ) : masterAcademics.semesters.map(sem => (
-                  <label key={sem._id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors border border-transparent hover:border-gray-100">
-                    <input 
-                      type="checkbox" 
-                      className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
-                      checked={selectedAcademics.semesters.includes(sem._id)}
-                      onChange={() => handleAcademicSelect('semesters', sem._id)}
-                    />
-                    <span className="text-[13px] text-gray-700">Semester {sem.semesterNumber}</span>
-                  </label>
-                ))}
+                ) : masterAcademics.semesters.map(sem => {
+                  const isChecked = selectedAcademics.semesters.includes(sem._id);
+                  const isInitiallyAssigned = initiallyAssignedIds.semesters.includes(sem._id);
+                  return (
+                    <label
+                      key={sem._id}
+                      className={`flex items-center justify-between gap-2 p-2 rounded-lg cursor-pointer transition-colors border ${
+                        isChecked
+                          ? 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-50'
+                          : 'border-transparent hover:bg-gray-50 hover:border-gray-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
+                          checked={isChecked}
+                          onChange={() => handleAcademicSelect('semesters', sem._id)}
+                        />
+                        <span className={`text-[13px] ${isChecked ? 'text-gray-900 font-medium' : 'text-gray-700'}`}>Semester {sem.semesterNumber}</span>
+                      </div>
+                      {isChecked && (
+                        <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          isInitiallyAssigned ? 'bg-emerald-100 text-[#008744]' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {isInitiallyAssigned ? 'Assigned' : 'New'}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
 
@@ -521,25 +619,47 @@ function EditCollege() {
             <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64 md:col-span-2 lg:col-span-1">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
                 <span>Subjects</span>
-                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">{selectedAcademics.subjects.length} selected</span>
+                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                  {selectedAcademics.subjects.length} selected ({initiallyAssignedIds.subjects.length} assigned)
+                </span>
               </div>
               <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar">
                 {masterAcademics.subjects.length === 0 ? (
                    <div className="text-[12px] text-gray-400 italic text-center py-4">No master subjects found</div>
-                ) : masterAcademics.subjects.map(sub => (
-                  <label key={sub._id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors border border-transparent hover:border-gray-100">
-                    <input 
-                      type="checkbox" 
-                      className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
-                      checked={selectedAcademics.subjects.includes(sub._id)}
-                      onChange={() => handleAcademicSelect('subjects', sub._id)}
-                    />
-                    <div className="flex flex-col">
-                       <span className="text-[13px] text-gray-700 font-medium">{sub.name}</span>
-                       <span className="text-[11px] text-gray-400">{sub.code} | Sem {sub.semester} | {sub.courseName}</span>
-                    </div>
-                  </label>
-                ))}
+                ) : masterAcademics.subjects.map(sub => {
+                  const isChecked = selectedAcademics.subjects.includes(sub._id);
+                  const isInitiallyAssigned = initiallyAssignedIds.subjects.includes(sub._id);
+                  return (
+                    <label
+                      key={sub._id}
+                      className={`flex items-center justify-between gap-2 p-2 rounded-lg cursor-pointer transition-colors border ${
+                        isChecked
+                          ? 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-50'
+                          : 'border-transparent hover:bg-gray-50 hover:border-gray-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
+                          checked={isChecked}
+                          onChange={() => handleAcademicSelect('subjects', sub._id)}
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-[13px] text-gray-800 font-medium truncate">{sub.name}</span>
+                          <span className="text-[11px] text-gray-400 truncate">{sub.code} | Sem {sub.semester} | {sub.courseName}</span>
+                        </div>
+                      </div>
+                      {isChecked && (
+                        <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          isInitiallyAssigned ? 'bg-emerald-100 text-[#008744]' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {isInitiallyAssigned ? 'Assigned' : 'New'}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
 
@@ -547,22 +667,42 @@ function EditCollege() {
             <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64 md:col-span-2 lg:col-span-2">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
                 <span>Designations</span>
-                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">{selectedAcademics.designations.length} selected</span>
+                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                  {selectedAcademics.designations.length} selected ({initiallyAssignedIds.designations.length} assigned)
+                </span>
               </div>
               <div className="flex-1 overflow-y-auto p-3 flex flex-row flex-wrap gap-2 custom-scrollbar items-start content-start">
                 {masterAcademics.designations.length === 0 ? (
                    <div className="text-[12px] text-gray-400 italic text-center py-4 w-full">No master designations found</div>
-                ) : masterAcademics.designations.map(des => (
-                  <label key={des._id} className="flex items-center gap-2 p-2 px-3 rounded-full hover:bg-gray-50 cursor-pointer transition-colors border border-gray-200">
-                    <input 
-                      type="checkbox" 
-                      className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
-                      checked={selectedAcademics.designations.includes(des._id)}
-                      onChange={() => handleAcademicSelect('designations', des._id)}
-                    />
-                    <span className="text-[13px] text-gray-700">{des.name}</span>
-                  </label>
-                ))}
+                ) : masterAcademics.designations.map(des => {
+                  const isChecked = selectedAcademics.designations.includes(des._id);
+                  const isInitiallyAssigned = initiallyAssignedIds.designations.includes(des._id);
+                  return (
+                    <label
+                      key={des._id}
+                      className={`flex items-center gap-2 p-2 px-3 rounded-full cursor-pointer transition-colors border ${
+                        isChecked
+                          ? 'bg-emerald-50 border-emerald-300'
+                          : 'border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
+                        checked={isChecked}
+                        onChange={() => handleAcademicSelect('designations', des._id)}
+                      />
+                      <span className={`text-[13px] ${isChecked ? 'text-gray-900 font-medium' : 'text-gray-700'}`}>{des.name}</span>
+                      {isChecked && (
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                          isInitiallyAssigned ? 'bg-emerald-100 text-[#008744]' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {isInitiallyAssigned ? 'Assigned' : 'New'}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
 

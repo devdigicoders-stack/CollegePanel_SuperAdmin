@@ -1,15 +1,16 @@
 ﻿import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
+import { useGoogleMapsLoader } from '../utils/useGoogleMaps';
 import { 
   Users, User, Briefcase, Layout, 
   BookOpen, UserPlus, GraduationCap, Target,
   MapPin, AlertCircle, Eye, X} from 'lucide-react';
 import { ProfileSkeleton, TableSkeleton } from '../components/Skeleton';
-import { GoogleMap, useJsApiLoader, Marker } from '@react-google-maps/api';
+import { GoogleMap, Marker } from '@react-google-maps/api';
 
 const tabs = [
-  'Overview', 'Students', 'Teachers', 'Departments', 
+  'Overview', 'Assigned Academics', 'Students', 'Teachers', 'Departments', 
   'Hostel', 'Library', 'Employees'
 ];
 
@@ -18,10 +19,7 @@ function CollegeDetails() {
   const [activeTab, setActiveTab] = useState('Overview');
   const [college, setCollege] = useState(null);
 
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY
-  });
+  const { isLoaded } = useGoogleMapsLoader();
   
   // States for dynamic stats
   const [overviewData, setOverviewData] = useState({
@@ -64,45 +62,52 @@ function CollegeDetails() {
   }, [id]);
 
   useEffect(() => {
-    if (activeTab !== 'Overview') {
+    if (activeTab !== 'Overview' && activeTab !== 'Assigned Academics') {
       fetchTabData(activeTab);
     }
   }, [activeTab, id]);
 
   const fetchCollegeDetails = async () => {
+    setLoading(true);
+    setError('');
+    setActiveTab('Overview');
     try {
-      
       // Fetch college info
       const res = await axiosInstance.get(`/colleges/${id}`);
       setCollege(res.data);
 
-      // Fetch lengths for Overview Stats (Run them in parallel)
-      const fetchLengths = async () => {
-        const endpoints = ['students', 'teachers', 'employees', 'departments', 'leads', 'admissions'];
-        const reqs = endpoints.map(ep => axiosInstance.get(`/colleges/${id}/details/${ep}`));
-        const results = await Promise.all(reqs);
-        
-        const students = results[0].data;
-        const teachers = results[1].data;
-        const employees = results[2].data;
-        const departments = results[3].data;
-        const leads = results[4].data;
-        const admissions = results[5].data;
+      // Fetch lengths for Overview Stats (Run them in parallel safely)
+      const endpoints = ['students', 'teachers', 'employees', 'departments', 'leads', 'admissions'];
+      const results = await Promise.allSettled(
+        endpoints.map(ep => axiosInstance.get(`/colleges/${id}/details/${ep}`))
+      );
 
-        setOverviewData({
-          totalStudents: students.length,
-          totalTeachers: teachers.length,
-          totalEmployees: employees.length,
-          totalDepartments: departments.length,
-          totalLeads: leads.length,
-          totalAdmissions: admissions.length,
-          totalAlumni: students.filter(s => s.status === 'Graduated').length,
-          activeStudents: students.filter(s => s.status === 'Active').length,
-          dropouts: students.filter(s => s.status === 'Dropped').length
-        });
+      const getList = (idx) => {
+        const result = results[idx];
+        if (result?.status === 'fulfilled' && Array.isArray(result.value?.data)) {
+          return result.value.data;
+        }
+        return [];
       };
-      
-      await fetchLengths();
+
+      const students = getList(0);
+      const teachers = getList(1);
+      const employees = getList(2);
+      const departments = getList(3);
+      const leads = getList(4);
+      const admissions = getList(5);
+
+      setOverviewData({
+        totalStudents: students.length,
+        totalTeachers: teachers.length,
+        totalEmployees: employees.length,
+        totalDepartments: departments.length,
+        totalLeads: leads.length,
+        totalAdmissions: admissions.length,
+        totalAlumni: students.filter(s => s.status === 'Graduated').length,
+        activeStudents: students.filter(s => s.status === 'Active').length,
+        dropouts: students.filter(s => s.status === 'Dropped').length
+      });
     } catch (err) {
       console.error(err);
       setError('College not found or error loading data');
@@ -163,12 +168,21 @@ function CollegeDetails() {
     );
   }
 
+  const assignedAcademics = college.assignedAcademics || {
+    courses: [],
+    departments: [],
+    semesters: [],
+    subjects: [],
+    designations: []
+  };
+
   const overviewStats = [
     { title: 'Total Students', value: overviewData.totalStudents, icon: Users, color: 'text-blue-500', bg: 'bg-blue-50' },
     { title: 'Total Teachers', value: overviewData.totalTeachers, icon: User, color: 'text-orange-500', bg: 'bg-orange-50' },
     { title: 'Total Employees', value: overviewData.totalEmployees, icon: Briefcase, color: 'text-green-500', bg: 'bg-green-50' },
-    { title: 'Total Departments', value: overviewData.totalDepartments, icon: Layout, color: 'text-purple-500', bg: 'bg-purple-50' },
-    { title: 'Total Courses', value: '4', icon: BookOpen, color: 'text-emerald-500', bg: 'bg-emerald-50' },
+    { title: 'Total Courses', value: assignedAcademics.departments?.length ?? overviewData.totalDepartments, icon: Layout, color: 'text-purple-500', bg: 'bg-purple-50' },
+    { title: 'Total Branches', value: assignedAcademics.courses?.length ?? 0, icon: BookOpen, color: 'text-emerald-500', bg: 'bg-emerald-50' },
+    { title: 'Total Subjects', value: assignedAcademics.subjects?.length ?? 0, icon: Target, color: 'text-teal-500', bg: 'bg-teal-50' },
     { title: `Total Admissions (${new Date().getFullYear()})`, value: overviewData.totalAdmissions, icon: UserPlus, color: 'text-blue-500', bg: 'bg-blue-50' },
     { title: 'Total Alumni', value: overviewData.totalAlumni, icon: GraduationCap, color: 'text-amber-500', bg: 'bg-amber-50' }
   ];
@@ -183,7 +197,7 @@ function CollegeDetails() {
     switch (activeTab) {
       case 'Students': return ['S.No', 'Student ID', 'Student Name', 'Course', 'Enrollment Date', 'Status', 'Action'];
       case 'Teachers': return ['S.No', 'Name', 'Department', 'Qualification', 'Experience'];
-      case 'Departments': return ['S.No', 'Department Name', 'HOD', 'Total Faculty'];
+      case 'Departments': return ['S.No', 'Course / Department Name', 'Total Faculty', 'Source'];
       case 'Hostel': return ['S.No', 'Block Name', 'Capacity', 'Warden'];
       case 'Library': return ['S.No', 'Book Name', 'Author', 'Available Copies'];
       case 'Employees': return ['S.No', 'Name', 'Role', 'Department'];
@@ -199,7 +213,7 @@ function CollegeDetails() {
           <td className="py-3 px-5 text-[13px] font-semibold text-[#008744]">{item.studentId}</td>
           <td className="py-3 px-5 text-[13px] text-gray-800 font-medium">{item.studentName}</td>
           <td className="py-3 px-5 text-[13px] text-gray-600">{item.course}</td>
-          <td className="py-3 px-5 text-[13px] text-gray-600">{new Date(item.enrollmentDate).toLocaleDateString('en-GB')}</td>
+          <td className="py-3 px-5 text-[13px] text-gray-600">{item.enrollmentDate ? new Date(item.enrollmentDate).toLocaleDateString('en-GB') : 'N/A'}</td>
           <td className="py-3 px-5 text-[13px] font-semibold text-gray-800">{item.status}</td>
           <td className="py-3 px-5 text-[13px]">
             <button 
@@ -221,14 +235,24 @@ function CollegeDetails() {
           <td className="py-3 px-5 text-[13px] text-gray-600">{item.experience}</td>
         </>
       );
-      case 'Departments': return (
-        <>
-          <td className="py-3 px-5 text-[13px] text-gray-600">{index + 1}</td>
-          <td className="py-3 px-5 text-[13px] font-semibold text-[#008744]">{item.name}</td>
-          <td className="py-3 px-5 text-[13px] text-gray-800 font-medium">{item.hod}</td>
-          <td className="py-3 px-5 text-[13px] text-gray-600">{item.totalFaculty}</td>
-        </>
-      );
+      case 'Departments': {
+        const matchedDept = assignedAcademics.departments?.find((d) => String(d._id) === String(item._id));
+        const isMaster = Boolean(item.masterId || matchedDept?.isFromMaster);
+        return (
+          <>
+            <td className="py-3 px-5 text-[13px] text-gray-600">{index + 1}</td>
+            <td className="py-3 px-5 text-[13px] font-semibold text-[#008744]">{item.name}</td>
+            <td className="py-3 px-5 text-[13px] text-gray-800 font-medium">{item.totalFaculty ?? 0}</td>
+            <td className="py-3 px-5 text-[13px]">
+              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                isMaster ? 'bg-emerald-50 text-[#008744] border border-emerald-200' : 'bg-gray-100 text-gray-600'
+              }`}>
+                {isMaster ? 'Master Assigned' : 'College Custom'}
+              </span>
+            </td>
+          </>
+        );
+      }
       case 'Hostel': return (
         <>
           <td className="py-3 px-5 text-[13px] text-gray-600">{index + 1}</td>
@@ -366,9 +390,9 @@ function CollegeDetails() {
         <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col sm:flex-row gap-6 items-start">
           <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gray-50 border border-gray-200 shrink-0 overflow-hidden p-2 flex items-center justify-center">
             {college.collegeLogo ? (
-              <img src={`${import.meta.env.VITE_API_URL.replace('/api', '')}${college.collegeLogo}`} alt="College Logo" className="w-full h-full object-cover rounded-full" />
+              <img src={getAssetUrl(college.collegeLogo)} alt="College Logo" className="w-full h-full object-cover rounded-full" />
             ) : (
-              <img src={`https://ui-avatars.com/api/?name=${college.collegeName.charAt(0)}&background=random&color=fff&size=100`} alt="College Logo" className="w-full h-full object-cover rounded-full" />
+              <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent((college.collegeName || 'C').charAt(0))}&background=random&color=fff&size=100`} alt="College Logo" className="w-full h-full object-cover rounded-full" />
             )}
           </div>
           
@@ -397,9 +421,13 @@ function CollegeDetails() {
               </div>
               <div className="flex text-[13px]">
                 <span className="text-gray-500 w-24 shrink-0">Website :</span>
-                <a href={college.website} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#008744] hover:underline">
-                  {college.website || 'N/A'}
-                </a>
+                {college.website ? (
+                  <a href={college.website} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#008744] hover:underline break-all">
+                    {college.website}
+                  </a>
+                ) : (
+                  <span className="font-semibold text-gray-800">N/A</span>
+                )}
               </div>
               <div className="flex text-[13px]">
                 <span className="text-gray-500 w-28 shrink-0">Affiliation No :</span>
@@ -492,7 +520,7 @@ function CollegeDetails() {
                 ) : 'No address provided'}
               </div>
               <div className="flex-1 w-full bg-gray-100 rounded-xl min-h-[200px] relative overflow-hidden flex items-center justify-center border border-gray-200">
-                {isLoaded && college?.location?.lat != null && college?.location?.lng != null ? (
+                {isLoaded && college?.location?.lat != null && college?.location?.lng != null && college.location.lat !== '' && college.location.lng !== '' && !Number.isNaN(Number(college.location.lat)) && !Number.isNaN(Number(college.location.lng)) ? (
                   <GoogleMap
                     mapContainerStyle={{ width: '100%', height: '100%' }}
                     center={{ lat: Number(college.location.lat), lng: Number(college.location.lng) }}
@@ -500,7 +528,7 @@ function CollegeDetails() {
                     options={{
                       streetViewControl: false,
                       mapTypeControl: true,
-                      mapTypeId: 'satellite',
+                      mapTypeId: 'roadmap',
                       fullscreenControl: false,
                     }}
                   >
@@ -523,6 +551,50 @@ function CollegeDetails() {
             
           </div>
 
+          {/* Assigned Master Academics Summary */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div>
+                <h3 className="text-[15px] font-bold text-gray-800">Assigned Master Academics</h3>
+                <p className="text-[12px] text-gray-500 mt-0.5">Academic & designation records currently active for this college</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('Assigned Academics')}
+                  className="px-3.5 py-1.5 text-[12px] font-semibold text-[#008744] bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors"
+                >
+                  View Assigned Data
+                </button>
+                <Link
+                  to={`/edit-college/${id}`}
+                  className="px-3.5 py-1.5 text-[12px] font-semibold text-white bg-[#008744] hover:bg-[#007338] rounded-lg transition-colors"
+                >
+                  Manage Assignments
+                </Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+              {[
+                { label: 'Courses', items: assignedAcademics.departments },
+                { label: 'Branches', items: assignedAcademics.courses },
+                { label: 'Semesters', items: assignedAcademics.semesters },
+                { label: 'Subjects', items: assignedAcademics.subjects },
+                { label: 'Designations', items: assignedAcademics.designations },
+              ].map((group) => {
+                const list = group.items || [];
+                const masterCount = list.filter((x) => x.isFromMaster).length;
+                return (
+                  <div key={group.label} className="p-4 rounded-xl border border-gray-100 bg-gray-50/50">
+                    <p className="text-[12px] font-semibold text-gray-500">{group.label}</p>
+                    <p className="text-[22px] font-bold text-gray-800 mt-1 leading-none">{list.length}</p>
+                    <p className="text-[11px] text-[#008744] font-medium mt-1.5">{masterCount} from Master Data</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Quick Statistics */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
             <h3 className="text-[15px] font-bold text-gray-800 mb-6">Quick Statistics</h3>
@@ -533,6 +605,140 @@ function CollegeDetails() {
                   <p className={`text-[28px] font-bold leading-none ${stat.color}`}>{stat.value}</p>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      ) : activeTab === 'Assigned Academics' ? (
+        <div className="flex flex-col gap-6">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="text-[16px] font-bold text-gray-800">Assigned Academics &amp; Master Data</h3>
+              <p className="text-[13px] text-gray-500 mt-0.5">
+                All Courses, Branches, Semesters, Subjects, and Designations linked to this college.
+              </p>
+            </div>
+            <Link
+              to={`/edit-college/${id}`}
+              className="px-4 py-2 text-[13px] font-semibold text-white bg-[#008744] hover:bg-[#007338] rounded-lg transition-colors"
+            >
+              Edit / Assign Master Data
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {[
+              {
+                key: 'departments',
+                title: 'Courses (Departments)',
+                emptyText: 'No courses assigned yet.',
+                renderItem: (d) => (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-gray-800">{d.name}</span>
+                    <span className="text-[11px] text-gray-500">Faculty: {d.totalFaculty ?? 0}</span>
+                  </div>
+                ),
+              },
+              {
+                key: 'courses',
+                title: 'Branches',
+                emptyText: 'No branches assigned yet.',
+                renderItem: (c) => (
+                  <div>
+                    <div className="text-[13px] font-semibold text-gray-800">{c.name}</div>
+                    <div className="text-[11px] text-gray-500 mt-0.5">
+                      Code: {c.code} | Course: {c.department} | Duration: {c.duration} | Semesters: {c.totalSemesters}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'semesters',
+                title: 'Semesters',
+                emptyText: 'No semesters assigned yet.',
+                renderItem: (s) => (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-gray-800">Semester {s.semesterNumber}</span>
+                    <span className="text-[11px] text-gray-500">
+                      Start: {s.startDate ? new Date(s.startDate).toLocaleDateString('en-GB') : 'N/A'}
+                    </span>
+                  </div>
+                ),
+              },
+              {
+                key: 'subjects',
+                title: 'Subjects',
+                emptyText: 'No subjects assigned yet.',
+                renderItem: (sub) => (
+                  <div>
+                    <div className="text-[13px] font-semibold text-gray-800">{sub.name}</div>
+                    <div className="text-[11px] text-gray-500 mt-0.5">
+                      Code: {sub.code} | Sem {sub.semester} | {sub.department} - {sub.courseName} | Credits: {sub.credits ?? 0}
+                    </div>
+                  </div>
+                ),
+              },
+            ].map((section) => {
+              const items = assignedAcademics[section.key] || [];
+              return (
+                <div key={section.key} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+                  <div className="px-5 py-3.5 bg-gray-50/80 border-b border-gray-100 flex items-center justify-between">
+                    <h4 className="text-[14px] font-bold text-gray-800">{section.title}</h4>
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-gray-200 text-gray-600">
+                      {items.length} assigned
+                    </span>
+                  </div>
+                  <div className="p-4 flex flex-col gap-2.5 max-h-72 overflow-y-auto custom-scrollbar">
+                    {items.length === 0 ? (
+                      <p className="text-[12px] text-gray-400 italic text-center py-6">{section.emptyText}</p>
+                    ) : (
+                      items.map((item) => (
+                        <div key={item._id} className="p-3 rounded-lg border border-gray-100 bg-gray-50/40 flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">{section.renderItem(item)}</div>
+                          <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                            item.isFromMaster
+                              ? 'bg-emerald-100 text-[#008744]'
+                              : 'bg-gray-200 text-gray-700'
+                          }`}>
+                            {item.isFromMaster ? 'Master Assigned' : 'Custom'}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Designations full-width */}
+            <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+              <div className="px-5 py-3.5 bg-gray-50/80 border-b border-gray-100 flex items-center justify-between">
+                <h4 className="text-[14px] font-bold text-gray-800">Designations</h4>
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-gray-200 text-gray-600">
+                  {(assignedAcademics.designations || []).length} assigned
+                </span>
+              </div>
+              <div className="p-4 flex flex-wrap gap-2.5">
+                {(assignedAcademics.designations || []).length === 0 ? (
+                  <p className="text-[12px] text-gray-400 italic text-center py-6 w-full">No designations assigned yet.</p>
+                ) : (
+                  assignedAcademics.designations.map((des) => (
+                    <div
+                      key={des._id}
+                      className={`px-3 py-2 rounded-lg border text-[12px] flex items-center gap-2 ${
+                        des.isFromMaster ? 'bg-emerald-50/70 border-emerald-200 text-gray-800' : 'bg-gray-50 border-gray-200 text-gray-700'
+                      }`}
+                    >
+                      <span className="font-semibold">{des.name}</span>
+                      {des.level != null && <span className="text-[11px] text-gray-500">Lv.{des.level}</span>}
+                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                        des.isFromMaster ? 'bg-emerald-100 text-[#008744]' : 'bg-gray-200 text-gray-600'
+                      }`}>
+                        {des.isFromMaster ? 'Master' : 'Custom'}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -764,7 +970,7 @@ function CollegeDetails() {
                           </div>
                         </div>
                         {doc.url ? (
-                          <a href={doc.url.startsWith('http') ? doc.url : `${import.meta.env.VITE_API_URL.replace('/api', '')}${doc.url.startsWith('/') ? doc.url : '/' + doc.url}`} target="_blank" rel="noopener noreferrer" className="mt-auto block w-full text-center px-3 py-2 text-[12px] font-bold text-[#008744] bg-[#008744]/5 border border-[#008744]/20 rounded-lg hover:bg-[#008744] hover:text-white transition-all">
+                          <a href={getAssetUrl(doc.url)} target="_blank" rel="noopener noreferrer" className="mt-auto block w-full text-center px-3 py-2 text-[12px] font-bold text-[#008744] bg-[#008744]/5 border border-[#008744]/20 rounded-lg hover:bg-[#008744] hover:text-white transition-all">
                             View Document
                           </a>
                         ) : (

@@ -6,7 +6,25 @@ import {
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
+
+const ROUTE_TITLES = [
+  { prefix: '/all-colleges', title: 'All Colleges' },
+  { prefix: '/create-college', title: 'Create College' },
+  { prefix: '/edit-college', title: 'Edit College' },
+  { prefix: '/college-details', title: 'College Details' },
+  { prefix: '/upgrade-requests', title: 'Upgrade Requests' },
+  { prefix: '/enquiries', title: 'Website Enquiries & Leads' },
+  { prefix: '/master-academics', title: 'Master Academics' },
+  { prefix: '/all-admins', title: 'All Admins' },
+  { prefix: '/reports', title: 'Reports & Analytics' },
+  { prefix: '/profile', title: 'My Profile' }
+];
+
+const getPageTitle = (pathname) => {
+  const match = ROUTE_TITLES.find((item) => pathname.startsWith(item.prefix));
+  return match ? match.title : 'Dashboard';
+};
 
 const Layout = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -16,11 +34,13 @@ const Layout = ({ children }) => {
   const navigate = useNavigate();
 
   const superadminInfo = JSON.parse(localStorage.getItem('superadmin_info') || '{}');
-  const avatarUrl = superadminInfo.profileImage 
-    ? `${import.meta.env.VITE_API_URL.replace('/api', '')}${superadminInfo.profileImage}`
-    : null;
+  const avatarUrl = superadminInfo.profileImage ? getAssetUrl(superadminInfo.profileImage) : null;
 
   const isActive = (path) => location.pathname === path;
+  const isCollegesSectionActive =
+    isActive('/all-colleges') ||
+    location.pathname.startsWith('/edit-college/') ||
+    location.pathname.startsWith('/college-details/');
 
   // Track unread/new leads badge count
   useEffect(() => {
@@ -112,9 +132,9 @@ const Layout = ({ children }) => {
             <ul className="mt-3 space-y-1.5 px-4">
               <li>
                 <Link to="/all-colleges" onClick={() => setIsSidebarOpen(false)}>
-                  <div className={`flex items-center justify-between px-4 py-2.5 text-[13px] rounded-lg cursor-pointer transition-all ${isActive('/all-colleges') ? 'bg-[#008744]/20 text-emerald-300 font-semibold border border-emerald-500/30' : 'text-gray-300 hover:text-white hover:bg-emerald-950/40'}`}>
+                  <div className={`flex items-center justify-between px-4 py-2.5 text-[13px] rounded-lg cursor-pointer transition-all ${isCollegesSectionActive ? 'bg-[#008744]/20 text-emerald-300 font-semibold border border-emerald-500/30' : 'text-gray-300 hover:text-white hover:bg-emerald-950/40'}`}>
                     <div className="flex items-center gap-3">
-                      <Building2 size={18} className={isActive('/all-colleges') ? 'text-emerald-400' : 'text-gray-400'} />
+                      <Building2 size={18} className={isCollegesSectionActive ? 'text-emerald-400' : 'text-gray-400'} />
                       <span className="font-medium">All Colleges</span>
                     </div>
                   </div>
@@ -252,13 +272,7 @@ const Layout = ({ children }) => {
               <Menu size={22} />
             </button>
             <h1 className="text-lg sm:text-xl font-bold text-gray-800 tracking-tight hidden sm:block">
-              {location.pathname === '/create-college' 
-                ? 'Create College' 
-                : location.pathname === '/enquiries'
-                ? 'Website Enquiries & Leads'
-                : location.pathname === '/upgrade-requests'
-                ? 'Upgrade Requests'
-                : 'Dashboard'}
+              {getPageTitle(location.pathname)}
             </h1>
           </div>
           

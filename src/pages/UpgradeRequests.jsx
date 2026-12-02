@@ -505,7 +505,7 @@ const UpgradeRequests = () => {
                             {req.phone}
                           </a>
                           <a
-                            href={`https://wa.me/${req.phone.replace(/[^0-9]/g, '')}`}
+                            href={`https://wa.me/${(req.phone || '').replace(/[^0-9]/g, '')}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-emerald-600 hover:text-emerald-700 flex items-center gap-0.5 font-bold"
@@ -736,7 +736,7 @@ const UpgradeRequests = () => {
                     <div className="flex items-center gap-2 mt-1 text-slate-600 font-mono">
                       <span>{selectedRequest.phone}</span>
                       <a
-                        href={`https://wa.me/${selectedRequest.phone.replace(/[^0-9]/g, '')}`}
+                        href={`https://wa.me/${(selectedRequest.phone || '').replace(/[^0-9]/g, '')}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-emerald-600 font-bold hover:underline flex items-center gap-0.5 text-[11px]"

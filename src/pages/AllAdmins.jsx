@@ -32,7 +32,8 @@ function AllAdmins() {
     try {
       const res = await axiosInstance.get('/colleges');
       
-      const adminList = res.data.map(college => {
+      const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+      const adminList = list.map(college => {
         const isAlsoPrincipal = 
           (college.principalName && college.adminName && college.principalName.toLowerCase() === college.adminName.toLowerCase()) || 
           (college.principalEmail && college.adminEmail && college.principalEmail.toLowerCase() === college.adminEmail.toLowerCase());
@@ -114,9 +115,9 @@ function AllAdmins() {
   // Filtering Logic
   const filteredAdmins = admins.filter((admin) => {
     const matchesSearch = 
-      admin.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      admin.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      admin.college.toLowerCase().includes(searchTerm.toLowerCase());
+      (admin.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (admin.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (admin.college || '').toLowerCase().includes(searchTerm.toLowerCase());
     
     const matchesRole = roleFilter 
       ? (roleFilter === 'principal' ? admin.role.includes('Principal') : admin.role === 'Admin')

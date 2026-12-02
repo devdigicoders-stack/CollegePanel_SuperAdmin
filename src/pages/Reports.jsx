@@ -115,7 +115,7 @@ function Reports() {
         'College Name': item.collegeName,
         'Type': item.collegeType,
         'Admin Name': item.adminName,
-        'Created Date': new Date(item.createdAt).toLocaleDateString('en-GB'),
+        'Created Date': item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-GB') : 'N/A',
         'Status': item.isActive ? 'Active' : 'Inactive'
       }));
     } else if (activeReport === 'students') {
@@ -125,7 +125,7 @@ function Reports() {
         'Student Name': item.studentName,
         'College': item.collegeId?.collegeName || 'N/A',
         'Course': item.course,
-        'Enrollment Date': new Date(item.enrollmentDate).toLocaleDateString('en-GB'),
+        'Enrollment Date': item.enrollmentDate ? new Date(item.enrollmentDate).toLocaleDateString('en-GB') : 'N/A',
         'Status': item.status
       }));
     } else if (activeReport === 'admissions') {
@@ -134,7 +134,7 @@ function Reports() {
         'Reference ID': item.referenceId,
         'Entity Name': item.entityName,
         'College': item.collegeId?.collegeName || 'N/A',
-        'Date': new Date(item.date).toLocaleDateString('en-GB'),
+        'Date': item.date ? new Date(item.date).toLocaleDateString('en-GB') : 'N/A',
         'Value': item.countValue,
         'Status': item.status
       }));
@@ -166,7 +166,7 @@ function Reports() {
         item.collegeName,
         item.collegeType,
         item.adminName,
-        new Date(item.createdAt).toLocaleDateString('en-GB'),
+        item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-GB') : 'N/A',
         item.isActive ? 'Active' : 'Inactive'
       ]);
     } else if (activeReport === 'students') {
@@ -177,7 +177,7 @@ function Reports() {
         item.studentName,
         item.collegeId?.collegeName || 'N/A',
         item.course,
-        new Date(item.enrollmentDate).toLocaleDateString('en-GB'),
+        item.enrollmentDate ? new Date(item.enrollmentDate).toLocaleDateString('en-GB') : 'N/A',
         item.status
       ]);
     } else if (activeReport === 'admissions') {
@@ -187,7 +187,7 @@ function Reports() {
         item.referenceId,
         item.entityName,
         item.collegeId?.collegeName || 'N/A',
-        new Date(item.date).toLocaleDateString('en-GB'),
+        item.date ? new Date(item.date).toLocaleDateString('en-GB') : 'N/A',
         item.countValue,
         item.status
       ]);
@@ -362,7 +362,7 @@ function Reports() {
                           <td className="py-3 px-5 text-[13px] text-gray-800 font-medium">{item.collegeName}</td>
                           <td className="py-3 px-5 text-[13px] text-gray-600">{item.collegeType}</td>
                           <td className="py-3 px-5 text-[13px] text-gray-600">{item.adminName}</td>
-                          <td className="py-3 px-5 text-[13px] text-gray-600">{new Date(item.createdAt).toLocaleDateString('en-GB')}</td>
+                          <td className="py-3 px-5 text-[13px] text-gray-600">{item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-GB') : 'N/A'}</td>
                           <td className="py-3 px-5 text-center">
                             <span className={`inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-bold rounded-md ${item.isActive ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-500'}`}>
                               {item.isActive ? 'Active' : 'Inactive'}
@@ -401,7 +401,7 @@ function Reports() {
                           <td className="py-3 px-5 text-[13px] text-gray-800 font-medium">{item.studentName}</td>
                           <td className="py-3 px-5 text-[13px] text-gray-600">{item.collegeId?.collegeName || 'N/A'}</td>
                           <td className="py-3 px-5 text-[13px] text-gray-600">{item.course}</td>
-                          <td className="py-3 px-5 text-[13px] text-gray-600">{new Date(item.enrollmentDate).toLocaleDateString('en-GB')}</td>
+                          <td className="py-3 px-5 text-[13px] text-gray-600">{item.enrollmentDate ? new Date(item.enrollmentDate).toLocaleDateString('en-GB') : 'N/A'}</td>
                           <td className="py-3 px-5 text-center">
                             <span className={`inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-bold rounded-md ${item.status === 'Active' ? 'bg-green-100 text-green-600' : (item.status === 'Graduated' ? 'bg-blue-100 text-blue-600' : 'bg-red-100 text-red-500')}`}>
                               {item.status}
@@ -439,7 +439,7 @@ function Reports() {
                           <td className="py-3 px-5 text-[13px] font-semibold text-[#008744]">{item.referenceId}</td>
                           <td className="py-3 px-5 text-[13px] text-gray-800 font-medium">{item.entityName}</td>
                           <td className="py-3 px-5 text-[13px] text-gray-600">{item.collegeId?.collegeName || 'N/A'}</td>
-                          <td className="py-3 px-5 text-[13px] text-gray-600">{new Date(item.date).toLocaleDateString('en-GB')}</td>
+                          <td className="py-3 px-5 text-[13px] text-gray-600">{item.date ? new Date(item.date).toLocaleDateString('en-GB') : 'N/A'}</td>
                           <td className="py-3 px-5 text-[13px] text-gray-800 font-bold">{item.countValue}</td>
                           <td className="py-3 px-5 text-center">
                             <span className={`inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-bold rounded-md ${item.status === 'Completed' ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600'}`}>

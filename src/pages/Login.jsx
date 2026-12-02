@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
-import axios from 'axios';
+import axiosInstance from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 
 function Login() {
@@ -33,7 +33,7 @@ function Login() {
 
     setLoading(true);
     try {
-      const response = await axios.post(`${import.meta.env.VITE_API_URL}/superadmin/login`, {
+      const response = await axiosInstance.post('/superadmin/login', {
         email,
         password
       });
@@ -69,9 +69,8 @@ function Login() {
               className="h-12 w-auto object-contain" 
             />
           </div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-[24px] font-black text-[#111827] tracking-wide font-['Outfit']">DigiCampusPro</h1>
-            <span className="text-[9px] font-black uppercase tracking-wider bg-gradient-to-r from-[#FFA000] to-[#FF6000] text-white px-2 py-0.5 rounded-full shadow-xs">SUPER ADMIN</span>
+          <div className="flex items-center justify-center mb-1.5">
+            <span className="text-[9px] font-black uppercase tracking-wider bg-gradient-to-r from-[#FFA000] to-[#FF6000] text-white px-2.5 py-0.5 rounded-full shadow-xs">SUPER ADMIN</span>
           </div>
           <p className="text-[11px] text-[#008744] font-bold tracking-widest uppercase">Master Administration Console</p>
         </div>
