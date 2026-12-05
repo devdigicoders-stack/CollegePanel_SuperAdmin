@@ -72,15 +72,16 @@ function CollegeDetails() {
     setError('');
     setActiveTab('Overview');
     try {
-      // Fetch college info
-      const res = await axiosInstance.get(`/colleges/${id}`);
-      setCollege(res.data);
-
-      // Fetch lengths for Overview Stats (Run them in parallel safely)
       const endpoints = ['students', 'teachers', 'employees', 'departments', 'leads', 'admissions'];
-      const results = await Promise.allSettled(
-        endpoints.map(ep => axiosInstance.get(`/colleges/${id}/details/${ep}`))
-      );
+      const [collegeRes, ...results] = await Promise.allSettled([
+        axiosInstance.get(`/colleges/${id}`),
+        ...endpoints.map(ep => axiosInstance.get(`/colleges/${id}/details/${ep}`))
+      ]);
+
+      if (collegeRes.status !== 'fulfilled') {
+        throw collegeRes.reason || new Error('College not found');
+      }
+      setCollege(collegeRes.value.data);
 
       const getList = (idx) => {
         const result = results[idx];
@@ -128,11 +129,14 @@ function CollegeDetails() {
         if (studentFilters.session && studentFilters.session !== 'All Sessions') params.session = studentFilters.session;
       }
 
-      const res = await axiosInstance.get(`/colleges/${id}/details/${tab.toLowerCase()}`, { params });
+      const needsFilterOptions = tab === 'Students' && studentFilterOptions.branches.length === 0;
+      const [res, filterRes] = await Promise.all([
+        axiosInstance.get(`/colleges/${id}/details/${tab.toLowerCase()}`, { params }),
+        needsFilterOptions ? axiosInstance.get(`/colleges/${id}/details/students/filters`) : Promise.resolve(null)
+      ]);
       setTabData(res.data);
 
-      if (tab === 'Students' && studentFilterOptions.branches.length === 0) {
-        const filterRes = await axiosInstance.get(`/colleges/${id}/details/students/filters`);
+      if (filterRes) {
         setStudentFilterOptions({
           branches: filterRes.data.branches || [],
           courses: filterRes.data.courses || [],
@@ -172,6 +176,7 @@ function CollegeDetails() {
     courses: [],
     departments: [],
     semesters: [],
+    sessions: [],
     subjects: [],
     designations: []
   };
@@ -574,11 +579,12 @@ function CollegeDetails() {
                 </Link>
               </div>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
               {[
                 { label: 'Courses', items: assignedAcademics.departments },
                 { label: 'Branches', items: assignedAcademics.courses },
                 { label: 'Semesters', items: assignedAcademics.semesters },
+                { label: 'Sessions', items: assignedAcademics.sessions },
                 { label: 'Subjects', items: assignedAcademics.subjects },
                 { label: 'Designations', items: assignedAcademics.designations },
               ].map((group) => {
@@ -614,7 +620,7 @@ function CollegeDetails() {
             <div>
               <h3 className="text-[16px] font-bold text-gray-800">Assigned Academics &amp; Master Data</h3>
               <p className="text-[13px] text-gray-500 mt-0.5">
-                All Courses, Branches, Semesters, Subjects, and Designations linked to this college.
+                All Courses, Branches, Semesters, Sessions, Subjects, and Designations linked to this college.
               </p>
             </div>
             <Link
@@ -661,6 +667,17 @@ function CollegeDetails() {
                     <span className="text-[11px] text-gray-500">
                       Start: {s.startDate ? new Date(s.startDate).toLocaleDateString('en-GB') : 'N/A'}
                     </span>
+                  </div>
+                ),
+              },
+              {
+                key: 'sessions',
+                title: 'Sessions',
+                emptyText: 'No sessions assigned yet.',
+                renderItem: (ses) => (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-gray-800">{ses.name}</span>
+                    <span className="text-[11px] text-gray-500">{ses.status || 'Active'}</span>
                   </div>
                 ),
               },

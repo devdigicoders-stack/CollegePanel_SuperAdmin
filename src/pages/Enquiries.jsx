@@ -79,6 +79,7 @@ const Enquiries = () => {
       const res = await axiosInstance.get('/enquiries/stats');
       if (res.data?.success) {
         setStats(res.data.stats);
+        window.dispatchEvent(new CustomEvent('enquiries_stats_synced', { detail: res.data.stats }));
       }
     } catch (err) {
       console.error('Error fetching stats:', err);

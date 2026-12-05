@@ -52,14 +52,23 @@ const Layout = ({ children }) => {
         }
       } catch (e) {}
     };
-    fetchLeadBadge();
+    const handleStatsSync = (event) => {
+      if (event?.detail && typeof event.detail.new === 'number') {
+        setNewEnquiriesCount(event.detail.new);
+      }
+    };
+    if (window.location.pathname !== '/enquiries') {
+      fetchLeadBadge();
+    }
 
     const handleUpdate = () => fetchLeadBadge();
     window.addEventListener('enquiries_updated', handleUpdate);
     window.addEventListener('new_enquiry_received', handleUpdate);
+    window.addEventListener('enquiries_stats_synced', handleStatsSync);
     return () => {
       window.removeEventListener('enquiries_updated', handleUpdate);
       window.removeEventListener('new_enquiry_received', handleUpdate);
+      window.removeEventListener('enquiries_stats_synced', handleStatsSync);
     };
   }, []);
 

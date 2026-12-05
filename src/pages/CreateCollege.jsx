@@ -15,6 +15,7 @@ function CreateCollege() {
     courses: [],
     departments: [],
     semesters: [],
+    sessions: [],
     subjects: [],
     designations: []
   });
@@ -23,6 +24,7 @@ function CreateCollege() {
     courses: [],
     departments: [],
     semesters: [],
+    sessions: [],
     subjects: [],
     designations: []
   });
@@ -30,10 +32,11 @@ function CreateCollege() {
   useEffect(() => {
     const fetchMasterData = async () => {
       try {
-        const [cRes, dRes, sRes, subRes, desRes] = await Promise.all([
+        const [cRes, dRes, sRes, sesRes, subRes, desRes] = await Promise.all([
           axiosInstance.get('/superadmin/academics/courses'),
           axiosInstance.get('/superadmin/academics/departments'),
           axiosInstance.get('/superadmin/academics/semesters'),
+          axiosInstance.get('/superadmin/academics/sessions'),
           axiosInstance.get('/superadmin/academics/subjects'),
           axiosInstance.get('/superadmin/academics/designations')
         ]);
@@ -41,6 +44,7 @@ function CreateCollege() {
           courses: Array.isArray(cRes.data) ? cRes.data : (cRes.data?.data || []),
           departments: Array.isArray(dRes.data) ? dRes.data : (dRes.data?.data || []),
           semesters: Array.isArray(sRes.data) ? sRes.data : (sRes.data?.data || []),
+          sessions: Array.isArray(sesRes.data) ? sesRes.data : (sesRes.data?.data || []),
           subjects: Array.isArray(subRes.data) ? subRes.data : (subRes.data?.data || []),
           designations: Array.isArray(desRes.data) ? desRes.data : (desRes.data?.data || [])
         });
@@ -502,8 +506,31 @@ function CreateCollege() {
               </div>
             </div>
 
+            {/* Sessions */}
+            <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64">
+              <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
+                <span>Sessions</span>
+                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">{selectedAcademics.sessions.length} selected</span>
+              </div>
+              <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar">
+                {masterAcademics.sessions.length === 0 ? (
+                   <div className="text-[12px] text-gray-400 italic text-center py-4">No master sessions found</div>
+                ) : masterAcademics.sessions.map(ses => (
+                  <label key={ses._id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors border border-transparent hover:border-gray-100">
+                    <input 
+                      type="checkbox" 
+                      className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
+                      checked={selectedAcademics.sessions.includes(ses._id)}
+                      onChange={() => handleAcademicSelect('sessions', ses._id)}
+                    />
+                    <span className="text-[13px] text-gray-700">{ses.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
             {/* Designations */}
-            <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64 md:col-span-2 lg:col-span-2">
+            <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
                 <span>Designations</span>
                 <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">{selectedAcademics.designations.length} selected</span>

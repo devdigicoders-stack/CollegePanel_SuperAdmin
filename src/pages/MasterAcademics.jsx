@@ -23,14 +23,26 @@ const MasterAcademics = () => {
     { name: 'Courses' },
     { name: 'Branches' },
     { name: 'Semesters' },
+    { name: 'Sessions' },
     { name: 'Subjects' },
     { name: 'Designations' }
   ];
+
+  const singularNames = {
+    Courses: 'Course',
+    Branches: 'Branch',
+    Semesters: 'Semester',
+    Sessions: 'Session',
+    Subjects: 'Subject',
+    Designations: 'Designation'
+  };
+  const singularName = singularNames[activeMenu] || activeMenu.slice(0, -1);
 
   const endpoints = {
     Courses: '/superadmin/academics/departments',
     Branches: '/superadmin/academics/courses',
     Semesters: '/superadmin/academics/semesters',
+    Sessions: '/superadmin/academics/sessions',
     Subjects: '/superadmin/academics/subjects',
     Designations: '/superadmin/academics/designations'
   };
@@ -51,6 +63,12 @@ const MasterAcademics = () => {
     Semesters: [
       { key: 'semesterNumber', label: 'Semester No.' },
       { key: 'startDate', label: 'Start Date' },
+      { key: 'status', label: 'Status' }
+    ],
+    Sessions: [
+      { key: 'name', label: 'Session Name' },
+      { key: 'startDate', label: 'Start Date' },
+      { key: 'endDate', label: 'End Date' },
       { key: 'status', label: 'Status' }
     ],
     Subjects: [
@@ -86,7 +104,7 @@ const MasterAcademics = () => {
           options: departments.map(d => ({ value: d.name, label: d.name }))
         },
         { key: 'hod', label: 'HOD Name (Default/Optional)', type: 'text', required: false },
-        { key: 'duration', label: 'Duration (Years)', type: 'number', required: true },
+        { key: 'duration', label: 'Duration', type: 'text', placeholder: 'e.g. 3 Years', required: true },
         { key: 'totalSemesters', label: 'Total Semesters', type: 'number', required: true },
         { 
           key: 'status', 
@@ -103,6 +121,12 @@ const MasterAcademics = () => {
         { key: 'semesterNumber', label: 'Semester Number', type: 'number', required: true },
         { key: 'startDate', label: 'Start Date', type: 'date', required: true },
         { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Upcoming', 'Completed'], required: false }
+      ],
+      Sessions: [
+        { key: 'name', label: 'Session Name', type: 'text', placeholder: 'e.g. 2026-27', required: true },
+        { key: 'startDate', label: 'Start Date', type: 'date', required: false },
+        { key: 'endDate', label: 'End Date', type: 'date', required: false },
+        { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Upcoming', 'Completed', 'Inactive'], required: false }
       ],
       Subjects: [
         { key: 'code', label: 'Subject Code', type: 'text', required: true, disabled: isEditing },
@@ -159,9 +183,11 @@ const MasterAcademics = () => {
 
   const fetchDropdownOptions = async () => {
     try {
-      const deptRes = await axiosInstance.get('/superadmin/academics/departments');
-      const coursesRes = await axiosInstance.get('/superadmin/academics/courses');
-      const semestersRes = await axiosInstance.get('/superadmin/academics/semesters');
+      const [deptRes, coursesRes, semestersRes] = await Promise.all([
+        axiosInstance.get('/superadmin/academics/departments'),
+        axiosInstance.get('/superadmin/academics/courses'),
+        axiosInstance.get('/superadmin/academics/semesters')
+      ]);
 
       const depts = Array.isArray(deptRes.data) ? deptRes.data : (deptRes.data?.data || []);
       const crs = Array.isArray(coursesRes.data) ? coursesRes.data : (coursesRes.data?.data || []);
@@ -214,6 +240,12 @@ const MasterAcademics = () => {
         ? ''
         : parsed.toISOString().split('T')[0];
     }
+    if (formattedItem.endDate) {
+      const parsedEnd = new Date(formattedItem.endDate);
+      formattedItem.endDate = Number.isNaN(parsedEnd.getTime())
+        ? ''
+        : parsedEnd.toISOString().split('T')[0];
+    }
     setFormData(formattedItem);
     setShowModal(true);
   };
@@ -236,10 +268,10 @@ const MasterAcademics = () => {
 
       if (isEditing) {
         await axiosInstance.put(`${endpoints[activeMenu]}/${selectedItem._id}`, payload);
-        toast.success(`${activeMenu.slice(0, -1)} updated successfully`);
+        toast.success(`${singularName} updated successfully`);
       } else {
         const response = await axiosInstance.post(endpoints[activeMenu], payload);
-        toast.success(response.data?.message || `${activeMenu.slice(0, -1)} created successfully`);
+        toast.success(response.data?.message || `${singularName} created successfully`);
       }
       setShowModal(false);
       setFormData({});
@@ -252,7 +284,7 @@ const MasterAcademics = () => {
     } catch (error) {
       const errorMsg = error.response?.data?.error || error.response?.data?.message || `Failed to save ${activeMenu.toLowerCase()}`;
       if (errorMsg.includes('E11000 duplicate key')) {
-        toast.error(`A master ${activeMenu.slice(0, -1).toLowerCase()} with this name or code already exists.`);
+        toast.error(`A master ${singularName.toLowerCase()} with this name or code already exists.`);
       } else {
         toast.error(errorMsg);
       }
@@ -262,7 +294,7 @@ const MasterAcademics = () => {
   const handleDeleteConfirm = async () => {
     try {
       await axiosInstance.delete(`${endpoints[activeMenu]}/${selectedItem._id}`);
-      toast.success(`${activeMenu.slice(0, -1)} deleted successfully`);
+      toast.success(`${singularName} deleted successfully`);
       setShowDeleteModal(false);
       fetchData();
     } catch (error) {
@@ -291,7 +323,9 @@ const MasterAcademics = () => {
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-IN');
+    if (!dateString) return 'N/A';
+    const parsed = new Date(dateString);
+    return Number.isNaN(parsed.getTime()) ? 'N/A' : parsed.toLocaleDateString('en-IN');
   };
 
   return (
@@ -329,7 +363,7 @@ const MasterAcademics = () => {
             className="bg-[#008744] hover:bg-[#007338] text-white px-3 md:px-4 py-2 md:py-2.5 rounded-lg text-[13px] font-semibold flex items-center gap-1.5 transition-colors shadow-sm font-['Inter'] flex-shrink-0"
           >
             <Plus size={16} strokeWidth={2.5} />
-            <span className="hidden sm:inline">Add Master {activeMenu.slice(0, -1)}</span>
+            <span className="hidden sm:inline">Add Master {singularName}</span>
             <span className="sm:hidden">Add</span>
           </button>
         </div>
@@ -403,7 +437,7 @@ const MasterAcademics = () => {
       {/* Add/Edit Modal */}
       {showModal && (
         <AcademicsModal
-          title={isEditing ? `Edit Master ${activeMenu.slice(0, -1)}` : `Add Master ${activeMenu.slice(0, -1)}`}
+          title={isEditing ? `Edit Master ${singularName}` : `Add Master ${singularName}`}
           fields={formFields}
           formData={formData}
           onInputChange={handleInputChange}
@@ -415,8 +449,8 @@ const MasterAcademics = () => {
       {/* Delete Confirmation Modal */}
       {showDeleteModal && selectedItem && (
         <DeleteConfirmationModal
-          title={`Delete Master ${activeMenu.slice(0, -1)}`}
-          message={`Are you sure you want to delete ${selectedItem.name || selectedItem.code || selectedItem.id}?`}
+          title={`Delete Master ${singularName}`}
+          message={`Are you sure you want to delete ${selectedItem.name || selectedItem.code || (selectedItem.semesterNumber ? `Semester ${selectedItem.semesterNumber}` : selectedItem.id)}?`}
           onConfirm={handleDeleteConfirm}
           onCancel={() => setShowDeleteModal(false)}
         />
@@ -464,6 +498,7 @@ const AcademicsModal = ({ title, fields, formData, onInputChange, onSubmit, onCl
                   type={field.type}
                   value={formData[field.key] || ''}
                   onChange={(e) => onInputChange(field.key, e.target.value)}
+                  placeholder={field.placeholder || ''}
                   disabled={field.disabled}
                   required={field.required}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#008744] text-sm disabled:bg-gray-100 disabled:cursor-not-allowed"

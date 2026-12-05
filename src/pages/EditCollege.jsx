@@ -47,6 +47,7 @@ function EditCollege() {
     courses: [],
     departments: [],
     semesters: [],
+    sessions: [],
     subjects: [],
     designations: []
   });
@@ -55,6 +56,7 @@ function EditCollege() {
     courses: [],
     departments: [],
     semesters: [],
+    sessions: [],
     subjects: [],
     designations: []
   });
@@ -62,6 +64,7 @@ function EditCollege() {
     courses: [],
     departments: [],
     semesters: [],
+    sessions: [],
     subjects: [],
     designations: []
   });
@@ -70,10 +73,11 @@ function EditCollege() {
   useEffect(() => {
     const fetchMasterData = async () => {
       try {
-        const [cRes, dRes, sRes, subRes, desRes] = await Promise.all([
+        const [cRes, dRes, sRes, sesRes, subRes, desRes] = await Promise.all([
           axiosInstance.get('/superadmin/academics/courses'),
           axiosInstance.get('/superadmin/academics/departments'),
           axiosInstance.get('/superadmin/academics/semesters'),
+          axiosInstance.get('/superadmin/academics/sessions'),
           axiosInstance.get('/superadmin/academics/subjects'),
           axiosInstance.get('/superadmin/academics/designations')
         ]);
@@ -81,6 +85,7 @@ function EditCollege() {
           courses: Array.isArray(cRes.data) ? cRes.data : (cRes.data?.data || []),
           departments: Array.isArray(dRes.data) ? dRes.data : (dRes.data?.data || []),
           semesters: Array.isArray(sRes.data) ? sRes.data : (sRes.data?.data || []),
+          sessions: Array.isArray(sesRes.data) ? sesRes.data : (sesRes.data?.data || []),
           subjects: Array.isArray(subRes.data) ? subRes.data : (subRes.data?.data || []),
           designations: Array.isArray(desRes.data) ? desRes.data : (desRes.data?.data || [])
         });
@@ -183,6 +188,7 @@ function EditCollege() {
         courses: Array.isArray(col.assignedMasterIds?.courses) ? col.assignedMasterIds.courses : [],
         departments: Array.isArray(col.assignedMasterIds?.departments) ? col.assignedMasterIds.departments : [],
         semesters: Array.isArray(col.assignedMasterIds?.semesters) ? col.assignedMasterIds.semesters : [],
+        sessions: Array.isArray(col.assignedMasterIds?.sessions) ? col.assignedMasterIds.sessions : [],
         subjects: Array.isArray(col.assignedMasterIds?.subjects) ? col.assignedMasterIds.subjects : [],
         designations: Array.isArray(col.assignedMasterIds?.designations) ? col.assignedMasterIds.designations : []
       };
@@ -663,8 +669,53 @@ function EditCollege() {
               </div>
             </div>
 
+            {/* Sessions */}
+            <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64">
+              <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
+                <span>Sessions</span>
+                <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                  {selectedAcademics.sessions.length} selected ({initiallyAssignedIds.sessions.length} assigned)
+                </span>
+              </div>
+              <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar">
+                {masterAcademics.sessions.length === 0 ? (
+                   <div className="text-[12px] text-gray-400 italic text-center py-4">No master sessions found</div>
+                ) : masterAcademics.sessions.map(ses => {
+                  const isChecked = selectedAcademics.sessions.includes(ses._id);
+                  const isInitiallyAssigned = initiallyAssignedIds.sessions.includes(ses._id);
+                  return (
+                    <label
+                      key={ses._id}
+                      className={`flex items-center justify-between gap-2 p-2 rounded-lg cursor-pointer transition-colors border ${
+                        isChecked
+                          ? 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-50'
+                          : 'border-transparent hover:bg-gray-50 hover:border-gray-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          className="rounded border-gray-300 text-[#008744] focus:ring-[#008744]"
+                          checked={isChecked}
+                          onChange={() => handleAcademicSelect('sessions', ses._id)}
+                        />
+                        <span className={`text-[13px] ${isChecked ? 'text-gray-900 font-medium' : 'text-gray-700'}`}>{ses.name}</span>
+                      </div>
+                      {isChecked && (
+                        <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          isInitiallyAssigned ? 'bg-emerald-100 text-[#008744]' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {isInitiallyAssigned ? 'Assigned' : 'New'}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Designations */}
-            <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64 md:col-span-2 lg:col-span-2">
+            <div className="border border-gray-200 rounded-xl overflow-hidden flex flex-col h-64">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 font-semibold text-gray-700 text-[13px] flex justify-between items-center">
                 <span>Designations</span>
                 <span className="text-[11px] bg-white px-2 py-0.5 rounded-full border border-gray-200">
